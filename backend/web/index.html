@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dual-Signal Finder — Live Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #131c2e;
+      --border: #24324d;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --ble: #38bdf8;
+      --wifi: #a78bfa;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .brand p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .controls-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input, select, button {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: opacity 0.15s; }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: #2563eb; border-color: #3b82f6; }
+    .btn-ble { background: #0284c7; border-color: #38bdf8; }
+    .btn-wifi { background: #6d28d9; border-color: #a78bfa; }
+    .btn-warn { background: #b45309; border-color: #f59e0b; }
+    .btn-danger { background: #991b1b; border-color: #ef4444; }
+    .btn-ok { background: #059669; border-color: #34d399; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 14px;
+      padding: 14px 20px;
+      max-width: 1460px;
+      margin: 0 auto;
+    }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+    .tab-btn {
+      padding: 5px 11px;
+      font-size: 12px;
+      border-radius: 7px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+
+    .map-wrapper {
+      position: relative;
+      width: 100%;
+      height: 490px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #08101e;
+    }
+    #realMap {
+      width: 100%;
+      height: 100%;
+    }
+    #mapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .coord-overlay {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 1000;
+      background: rgba(11, 18, 32, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stat .label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .stat .val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-ble { background: rgba(56, 189, 248, 0.18); color: var(--ble); }
+    .badge-wifi { background: rgba(167, 139, 250, 0.2); color: var(--wifi); }
+    .badge-router { background: rgba(52, 211, 153, 0.2); color: var(--ok); }
+    .feed {
+      max-height: 330px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .feed-item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .muted { color: var(--muted); }
+    a { color: var(--ble); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .hidden { display: none !important; }
+    .sim-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .battery-row {
+      display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px;
+      background: #0f172a; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Dual-Signal Lost Phone Finder</h1>
+      <p>Live Google-Maps-Style Tracking &bull; BLE + Wi-Fi Direct + Saved Wi-Fi + Rotating IDs</p>
+    </div>
+    <div class="controls-top">
+      <label class="muted" for="beaconInput">Phone Beacon ID:</label>
+      <input id="beaconInput" value="1DD2AD40" maxlength="16" style="width: 115px; font-weight: 700;" />
+      <button class="btn-primary" onclick="refreshFromServer(true)">Locate Now</button>
+      <button class="btn-danger" onclick="clearSightings()">Clear Reports</button>
+    </div>
+  </header>
+  <div id="activeBeaconsBar" style="padding:8px 20px; background:#0f172a; border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px;">
+    <span class="muted">Active Beacons:</span>
+  </div>
+
+  <main class="layout">
+    <section class="card">
+      <h2>
+        <span id="mapTitle">Live Street Map (Auto-Follows Moving Phone)</span>
+        <div class="tabs">
+          <button id="tabReal" class="tab-btn active" onclick="switchMode('real')">Live Street Map</button>
+          <button id="tabSim" class="tab-btn" onclick="switchMode('sim')">Simulator Lab</button>
+        </div>
+      </h2>
+
+      <!-- Mode 1: Real Interactive Street Map (Leaflet + Google/OSM-style tiles) -->
+      <div id="realMapBox">
+        <div class="map-wrapper">
+          <div id="realMap"></div>
+          <div class="coord-overlay" id="coordOverlay">
+            <strong>Waiting for real phone location...</strong><br/>
+            <span class="muted">Enter your Phone A Beacon ID above and start Helper Mode on Phone B.</span>
+          </div>
+        </div>
+        <div class="map-toolbar">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-primary" onclick="centerOnPhone()">Center on Phone</button>
+            <button id="followBtn" class="btn-ok" onclick="toggleAutoFollow()">Auto-Follow: ON</button>
+            <button id="layerBtn" onclick="toggleMapLayer()">Switch to Satellite</button>
+          </div>
+          <div id="gmapsBtnWrap"></div>
+        </div>
+      </div>
+
+      <!-- Mode 2: Offline Simulator Lab (uses separate SIM-DEMO ID so it never mixes with your real phone) -->
+      <div id="simBox" class="hidden">
+        <div class="map-wrapper">
+          <canvas id="mapCanvas" width="820" height="490"></canvas>
+        </div>
+        <div class="battery-row">
+          <strong>Sim Lost Phone Battery:</strong>
+          <input id="batterySlider" type="range" min="1" max="100" value="75" oninput="updateBatteryMode()" />
+          <span id="batteryText" style="min-width:42px;font-weight:700;">75%</span>
+          <span id="batteryRule" class="muted">100-20%: BLE + Wi-Fi Direct pulse (uses separate SIM-DEMO ID)</span>
+        </div>
+        <div class="sim-bar">
+          <button class="btn-primary" id="simToggleBtn" onclick="toggleSimulation()">Start Simulator</button>
+          <button class="btn-ble" onclick="spawnHelper('BLE')">+ BT Helper</button>
+          <button class="btn-wifi" onclick="spawnHelper('WIFI_DIRECT')">+ Wi-Fi Direct Helper</button>
+          <button class="btn-warn" onclick="spawnHelper('OFFLINE_CACHE')">+ Offline Helper</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <h2>Owner Location Dashboard</h2>
+      <div class="status-grid">
+        <div class="stat">
+          <div class="label">Exact Coordinates</div>
+          <div class="val" id="estCoords">Waiting...</div>
+        </div>
+        <div class="stat">
+          <div class="label">Estimated Accuracy</div>
+          <div class="val" id="estRadius">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">Movement / Momentum</div>
+          <div class="val" id="movementStatus">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">Last Signal</div>
+          <div class="val" id="lastChannel">--</div>
+        </div>
+      </div>
+
+      <div id="externalMapLink" class="muted" style="font-size:12px; margin-bottom:10px;">
+        Waiting for live coordinates...
+      </div>
+
+      <h2 style="margin-top:8px;">Recent Sightings Feed</h2>
+      <div id="feed" class="feed"></div>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const SIM_BEACON_ID = 'SIMDEMO1';
+    const SIM_BASE_LAT = 17.385000;
+    const SIM_BASE_LNG = 78.486700;
+    const METERS_PER_PX = 0.25;
+
+    let currentMode = 'real'; // 'real' or 'sim'
+    let autoFollow = true;
+    let isSatellite = false;
+    let mapInitialized = false;
+    let leafletMap = null;
+    let streetLayer = null;
+    let satLayer = null;
+    let phoneMarker = null;
+    let accuracyCircle = null;
+    let trailPolyline = null;
+    let lastKnownEst = null;
+
+    // Simulator state
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    let simRunning = false;
+    let simTimer = null;
+    let tickCount = 0;
+    let lostPhone = { x: 410, y: 245, battery: 75 };
+    let helpers = [];
+    let cooldownMap = {};
+    let serverEstimate = null;
+    let serverSightings = [];
+
+    function initRealMap() {
+      if (mapInitialized || typeof L === 'undefined') return;
+      leafletMap = L.map('realMap').setView([17.3561, 78.8125], 15);
+
+      // Google-Maps-like crisp street layer + Satellite option
+      streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        maxNativeZoom: 17,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(leafletMap);
+
+      satLayer = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, maxNativeZoom: 16, attribution: 'Tiles &copy; Esri' }
+      );
+
+      trailPolyline = L.polyline([], { color: '#10b981', weight: 4, opacity: 0.85 }).addTo(leafletMap);
+      accuracyCircle = L.circle([17.3561, 78.8125], {
+        radius: 15, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 0.16, weight: 2
+      });
+      phoneMarker = L.circleMarker([17.3561, 78.8125], {
+        radius: 9, color: '#ffffff', weight: 3, fillColor: '#ef4444', fillOpacity: 1
+      });
+      mapInitialized = true;
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('tabReal').classList.toggle('active', mode === 'real');
+      document.getElementById('tabSim').classList.toggle('active', mode === 'sim');
+      document.getElementById('realMapBox').classList.toggle('hidden', mode !== 'real');
+      document.getElementById('simBox').classList.toggle('hidden', mode !== 'sim');
+      document.getElementById('mapTitle').textContent = mode === 'real'
+        ? 'Live Street Map (Auto-Follows Moving Phone)'
+        : 'Simulator Lab (ID: SIMDEMO1)';
+
+      if (mode === 'real') {
+        if (simRunning) toggleSimulation();
+        setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100);
+      }
+      refreshFromServer(true);
+    }
+
+    function toggleAutoFollow() {
+      autoFollow = !autoFollow;
+      const btn = document.getElementById('followBtn');
+      btn.textContent = autoFollow ? 'Auto-Follow: ON' : 'Auto-Follow: OFF';
+      btn.className = autoFollow ? 'btn-ok' : '';
+    }
+
+    function toggleMapLayer() {
+      if (!leafletMap) return;
+      isSatellite = !isSatellite;
+      const btn = document.getElementById('layerBtn');
+      if (isSatellite) {
+        leafletMap.removeLayer(streetLayer);
+        satLayer.addTo(leafletMap);
+        btn.textContent = 'Switch to Street Map';
+      } else {
+        leafletMap.removeLayer(satLayer);
+        streetLayer.addTo(leafletMap);
+        btn.textContent = 'Switch to Satellite';
+      }
+    }
+
+    function centerOnPhone() {
+      if (leafletMap && lastKnownEst) {
+        leafletMap.setView([lastKnownEst.lat, lastKnownEst.lng], 15, { animate: true });
+      }
+    }
+
+    function activeBeaconId() {
+      if (currentMode === 'sim') return SIM_BEACON_ID;
+      return (document.getElementById('beaconInput').value || '1DD2AD40').trim().toUpperCase();
+    }
+
+    function updateRealMap(est, list) {
+      lastKnownEst = est;
+      const overlay = document.getElementById('coordOverlay');
+      const gmapsWrap = document.getElementById('gmapsBtnWrap');
+
+      if (!est) {
+        overlay.innerHTML =
+          `<strong>Waiting for sightings for ${activeBeaconId()}...</strong><br/>` +
+          `<span class="muted">Ensure Phone B Helper Mode is running and Phone A Lost Mode is ON.</span>`;
+        gmapsWrap.innerHTML = '';
+        if (mapInitialized) {
+          if (leafletMap.hasLayer(phoneMarker)) leafletMap.removeLayer(phoneMarker);
+          if (leafletMap.hasLayer(accuracyCircle)) leafletMap.removeLayer(accuracyCircle);
+          trailPolyline.setLatLngs([]);
+        }
+        return;
+      }
+
+      const ageSec = list.length > 0 ? Math.max(0, Math.round(Date.now() / 1000 - list[0].timestamp)) : 0;
+      const ch = list.length > 0 ? list[0].channel : 'BLE';
+      overlay.innerHTML =
+        `<strong>Live Location (${activeBeaconId()})</strong> &bull; <span class="badge badge-ble">${ch}</span><br/>` +
+        `Lat: <strong>${est.lat}</strong>, Lng: <strong>${est.lng}</strong><br/>` +
+        `<span class="muted">Accuracy ~${est.estimated_radius_m} m &bull; Last ping ${ageSec}s ago</span>`;
+
+      gmapsWrap.innerHTML =
+        `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${est.lat},${est.lng}">` +
+        `<button class="btn-primary">Open in Google Maps</button></a>`;
+
+      if (!mapInitialized) return;
+
+      const latlng = [est.lat, est.lng];
+      if (!leafletMap.hasLayer(accuracyCircle)) accuracyCircle.addTo(leafletMap);
+      if (!leafletMap.hasLayer(phoneMarker)) phoneMarker.addTo(leafletMap);
+
+      phoneMarker.setLatLng(latlng);
+      accuracyCircle.setLatLng(latlng);
+      accuracyCircle.setRadius(Math.max(8, est.estimated_radius_m));
+
+      // Draw movement path from oldest -> newest sighting
+      const trailPoints = list.slice(0, 40).slice().reverse().map(s => [s.lat, s.lng]);
+      trailPolyline.setLatLngs(trailPoints);
+
+      if (autoFollow) {
+        leafletMap.panTo(latlng, { animate: true, duration: 0.6 });
+      }
+    }
+
+    // --- Simulator Lab helpers ---
+    function pxToLatLng(x, y) {
+      const dxMeters = (x - 410) * METERS_PER_PX;
+      const dyMeters = (245 - y) * METERS_PER_PX;
+      const lat = SIM_BASE_LAT + dyMeters / 111320;
+      const lng = SIM_BASE_LNG + dxMeters / (111320 * Math.cos(SIM_BASE_LAT * Math.PI / 180));
+      return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+    }
+
+    function latLngToPx(lat, lng) {
+      const dyMeters = (lat - SIM_BASE_LAT) * 111320;
+      const dxMeters = (lng - SIM_BASE_LNG) * (111320 * Math.cos(SIM_BASE_LAT * Math.PI / 180));
+      return { x: 410 + dxMeters / METERS_PER_PX, y: 245 - dyMeters / METERS_PER_PX };
+    }
+
+    function updateBatteryMode() {
+      const b = Number(document.getElementById('batterySlider').value);
+      lostPhone.battery = b;
+      document.getElementById('batteryText').textContent = `${b}%`;
+      document.getElementById('batteryRule').textContent = b > 20
+        ? '100-20%: BLE + Wi-Fi Direct pulse (SIMDEMO1)'
+        : '20% or lower: BLE-only power saver (SIMDEMO1)';
+      drawSim();
+    }
+
+    function spawnHelper(mode) {
+      const edge = Math.floor(Math.random() * 4);
+      let x = 40, y = 40;
+      if (edge === 0) { x = Math.random() * 780 + 20; y = 20; }
+      if (edge === 1) { x = 800; y = Math.random() * 450 + 20; }
+      if (edge === 2) { x = Math.random() * 780 + 20; y = 470; }
+      if (edge === 3) { x = 20; y = Math.random() * 450 + 20; }
+      const angle = Math.atan2(lostPhone.y - y + (Math.random() - 0.5) * 180, lostPhone.x - x + (Math.random() - 0.5) * 180);
+      const speed = 2.2 + Math.random() * 1.5;
+      helpers.push({ id: `${mode.slice(0, 3)}-${Math.floor(100 + Math.random() * 899)}`, mode, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, cached: [] });
+      drawSim();
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      lostPhone.x = Math.max(20, Math.min(800, (e.clientX - rect.left) * (canvas.width / rect.width)));
+      lostPhone.y = Math.max(20, Math.min(470, (e.clientY - rect.top) * (canvas.height / rect.height)));
+      drawSim();
+    });
+
+    function toggleSimulation() {
+      simRunning = !simRunning;
+      document.getElementById('simToggleBtn').textContent = simRunning ? 'Pause Simulator' : 'Start Simulator';
+      if (simRunning) {
+        if (helpers.length === 0) {
+          spawnHelper('BLE'); spawnHelper('WIFI_DIRECT'); spawnHelper('OFFLINE_CACHE');
+        }
+        simTimer = setInterval(stepSimulation, 250);
+      } else {
+        clearInterval(simTimer);
+      }
+    }
+
+    function isWifiDirectPulseActive() {
+      return lostPhone.battery > 20 && (tickCount % 20) < 10;
+    }
+
+    async function postSighting(payload) {
+      await fetch('/api/sightings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+    }
+
+    function stepSimulation() {
+      tickCount++;
+      const wifiPulse = isWifiDirectPulseActive();
+      const bleRangePx = 30 / METERS_PER_PX;
+      const wifiRangePx = 65 / METERS_PER_PX;
+
+      for (let i = helpers.length - 1; i >= 0; i--) {
+        const h = helpers[i];
+        h.x += h.vx; h.y += h.vy;
+        if (h.x < 5 || h.x > 815 || h.y < 5 || h.y > 485) {
+          helpers.splice(i, 1); spawnHelper(h.mode); continue;
+        }
+        const distPx = Math.hypot(h.x - lostPhone.x, h.y - lostPhone.y);
+        const distM = distPx * METERS_PER_PX;
+        const now = Date.now();
+        let ch = null, rssi = null;
+        if ((h.mode === 'BLE' || h.mode === 'OFFLINE_CACHE') && distPx <= bleRangePx) {
+          ch = 'BLE';
+          rssi = Math.round(-59 - 24 * Math.log10(Math.max(1, distM)) + (Math.random() * 4 - 2));
+        } else if (h.mode === 'WIFI_DIRECT' && wifiPulse && distPx <= wifiRangePx) {
+          ch = 'WIFI_DIRECT';
+        }
+        if (ch && now - (cooldownMap[h.id] || 0) > 3000) {
+          cooldownMap[h.id] = now;
+          const coords = pxToLatLng(h.x, h.y);
+          const payload = {
+            beacon_id: SIM_BEACON_ID, helper_id: h.id, channel: ch,
+            lat: coords.lat, lng: coords.lng, accuracy_m: ch === 'BLE' ? 12 : 25,
+            rssi, battery_pct: lostPhone.battery, timestamp: now / 1000
+          };
+          if (h.mode === 'OFFLINE_CACHE' && h.x < 520) h.cached.push(payload);
+          else postSighting(payload);
+        }
+        if (h.mode === 'OFFLINE_CACHE' && h.x >= 520 && h.cached.length > 0) {
+          h.cached.splice(0, h.cached.length).forEach(postSighting);
+        }
+      }
+      if (tickCount % 4 === 0) refreshFromServer(false);
+      drawSim();
+    }
+
+    function drawSim() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.04)'; ctx.fillRect(0, 0, 520, canvas.height);
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.04)'; ctx.fillRect(520, 0, 300, canvas.height);
+      ctx.strokeStyle = '#172338'; ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+      for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+
+      if (serverSightings.length > 0) {
+        const trail = serverSightings.slice(0, 20).slice().reverse();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.7)'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        trail.forEach((s, idx) => { const p = latLngToPx(s.lat, s.lng); idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); });
+        ctx.stroke();
+      }
+      if (serverEstimate) {
+        const ep = latLngToPx(serverEstimate.lat, serverEstimate.lng);
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.16)'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ep.x, ep.y, Math.max(12, serverEstimate.estimated_radius_m / METERS_PER_PX), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      for (const h of helpers) {
+        ctx.fillStyle = h.mode === 'BLE' ? '#38bdf8' : h.mode === 'WIFI_DIRECT' ? '#a78bfa' : '#fbbf24';
+        ctx.beginPath(); ctx.arc(h.x, h.y, 7, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#f87171'; ctx.beginPath(); ctx.arc(lostPhone.x, lostPhone.y, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(`SIM (${SIM_BEACON_ID})`, lostPhone.x + 11, lostPhone.y - 6);
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000, toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    async function refreshActiveBeacons() {
+      try {
+        const res = await fetch('/api/devices');
+        const data = await res.json();
+        const bar = document.getElementById('activeBeaconsBar');
+        const items = data.recent_beacons || [];
+        const devs = data.devices || [];
+        const pills = [];
+        const seen = new Set();
+        devs.forEach(d => {
+          seen.add(d.beacon_id);
+          const rot = d.rotating_enabled ? ' (Rotating)' : '';
+          pills.push(`<button class="tab-btn ${activeBeaconId() === d.beacon_id ? 'active' : ''}" onclick="selectBeacon('${d.beacon_id}')">${d.beacon_id} - ${d.name}${rot}</button>`);
+        });
+        items.forEach(b => {
+          if (!seen.has(b.beacon_id)) {
+            pills.push(`<button class="tab-btn ${activeBeaconId() === b.beacon_id ? 'active' : ''}" onclick="selectBeacon('${b.beacon_id}')">${b.beacon_id} (${b.count} pings)</button>`);
+          }
+        });
+        bar.innerHTML = '<span class="muted">Click any Phone / Active Beacon:</span> ' + (pills.join(' ') || '<span class="muted">None yet</span>');
+      } catch (e) {}
+    }
+
+    function selectBeacon(id) {
+      document.getElementById('beaconInput').value = id;
+      if (currentMode !== 'real') switchMode('real');
+      refreshFromServer(true);
+      refreshActiveBeacons();
+    }
+
+    async function refreshFromServer(panNow) {
+      const id = activeBeaconId();
+      try {
+        const res = await fetch(`/api/locate/${encodeURIComponent(id)}`);
+        const data = await res.json();
+        serverEstimate = data.estimate;
+        serverSightings = data.sightings || [];
+        renderDashboard(data);
+        if (currentMode === 'real') {
+          if (panNow && data.estimate && leafletMap) {
+            leafletMap.setView([data.estimate.lat, data.estimate.lng], 15);
+          }
+          updateRealMap(data.estimate, serverSightings);
+        } else {
+          drawSim();
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function clearSightings() {
+      await fetch('/api/clear', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ beacon_id: activeBeaconId() })
+      });
+      serverEstimate = null;
+      serverSightings = [];
+      refreshFromServer(false);
+    }
+
+    function renderDashboard(data) {
+      const est = data.estimate;
+      const list = data.sightings || [];
+      const dev = data.device || {};
+
+      if (est) {
+        document.getElementById('estCoords').textContent = `${est.lat}, ${est.lng}`;
+        document.getElementById('estRadius').textContent = `~${est.estimated_radius_m} m`;
+        const rotLabel = dev.rotating_enabled ? ' | Rotating ID: ON' : '';
+        document.getElementById('externalMapLink').innerHTML =
+          `Open in: <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${est.lat},${est.lng}"><strong>Google Maps</strong></a> &bull; ` +
+          `<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${est.lat}&mlon=${est.lng}#map=18/${est.lat}/${est.lng}">OpenStreetMap</a> ` +
+          `<span class="muted">(${list.length} reports${rotLabel})</span>`;
+      } else {
+        document.getElementById('estCoords').textContent = 'Waiting...';
+        document.getElementById('estRadius').textContent = '--';
+        document.getElementById('externalMapLink').innerHTML = 'No sightings yet.';
+      }
+
+      if (list.length >= 2) {
+        const latest = list[0];
+        const prev = list[Math.min(list.length - 1, 4)];
+        const movedM = haversineMeters(prev.lat, prev.lng, latest.lat, latest.lng);
+        const dtSec = Math.max(1, latest.timestamp - prev.timestamp);
+        const speedKmh = (movedM / dtSec) * 3.6;
+        document.getElementById('movementStatus').textContent =
+          movedM > 8 ? `Moving (~${speedKmh.toFixed(1)} km/h)` : `Stationary (${movedM.toFixed(1)}m)`;
+      } else if (list.length === 1) {
+        document.getElementById('movementStatus').textContent = '1st point locked';
+      } else {
+        document.getElementById('movementStatus').textContent = '--';
+      }
+
+      document.getElementById('lastChannel').textContent =
+        list.length > 0 ? `${list[0].channel} (${list[0].beacon_id})` : '--';
+
+      const feed = document.getElementById('feed');
+      feed.innerHTML = list.slice(0, 20).map(item => {
+        const badgeClass = item.channel === 'BLE' ? 'badge-ble' : item.channel === 'WIFI_DIRECT' ? 'badge-wifi' : 'badge-router';
+        const dt = new Date(item.timestamp * 1000).toLocaleTimeString();
+        const rssiText = item.rssi !== null && item.rssi !== undefined ? ` | RSSI: ${item.rssi} dBm (~${item.estimated_distance_m}m)` : '';
+        return `
+          <div class="feed-item">
+            <div>
+              <span class="badge ${badgeClass}">${item.channel}</span>
+              <strong>${item.helper_id}</strong>
+              <span class="muted" style="margin-left:6px;">ID:${item.beacon_id}</span>
+              <span class="muted" style="float:right;">${dt}</span>
+            </div>
+            <div class="muted" style="margin-top:4px;">GPS: ${item.lat}, ${item.lng}${rssiText}</div>
+          </div>
+        `;
+      }).join('') || '<div class="muted" style="font-size:12px;">No sightings yet.</div>';
+    }
+
+    initRealMap();
+    updateBatteryMode();
+    refreshActiveBeacons();
+    refreshFromServer(true);
+    setInterval(() => refreshFromServer(false), 2000);
+    setInterval(refreshActiveBeacons, 5000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp"
+    android:background="#0B1220">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Dual-Signal Lost Phone Finder"
+            android:textColor="#E6EDF7"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="BLE (Low Power) + Wi-Fi Direct (Bluetooth-OFF Fallback)"
+            android:textColor="#93A4C3"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvBeaconId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="#131C2E"
+            android:padding="12dp"
+            android:text="My Beacon ID: --------"
+            android:textColor="#38BDF8"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Backend Server URL (Your Mac Wi-Fi IP + :8080)"
+            android:textColor="#93A4C3"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etServerUrl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="#131C2E"
+            android:hint="http://192.168.1.10:8080"
+            android:inputType="textUri"
+            android:padding="10dp"
+            android:textColor="#E6EDF7"
+            android:textColorHint="#64748B" />
+
+        <Button
+            android:id="@+id/btnSaveServer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Save Server URL &amp; Register Phone" />
+
+        <Button
+            android:id="@+id/btnLostMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="#DC2626"
+            android:text="Start Lost Phone Mode (BLE + Wi-Fi Direct)"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnHelperMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="#2563EB"
+            android:text="Start Helper Receiver Mode (Scan &amp; Relay)"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnOpenMap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="#059669"
+            android:text="Open Owner Map in Browser"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnBatteryOpt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Disable Battery Optimization (Recommended)" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="#131C2E"
+            android:padding="12dp"
+            android:text="Status: Idle"
+            android:textColor="#E6EDF7"
+            android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>

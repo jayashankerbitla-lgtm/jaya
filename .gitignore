@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.pyc
+backend/finder.db
+android/.gradle/
+android/.idea/
+android/local.properties
+android/app/build/
+android/build/
+*.iml
