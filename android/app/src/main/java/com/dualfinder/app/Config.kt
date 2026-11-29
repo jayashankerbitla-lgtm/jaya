@@ -18,6 +18,7 @@ object Config {
     private const val KEY_HELPER_ID = "helper_id"
     private const val KEY_SERVER_URL = "server_url"
     private const val KEY_ARMED = "protection_armed"
+    private const val KEY_HELPER_ARMED = "helper_armed"
     private const val KEY_CLOUD_DEFAULT_V1 = "cloud_default_v1"
 
     private const val ROTATION_WINDOW_SEC = 900L // 15 minutes
@@ -108,5 +109,15 @@ object Config {
     fun setProtectionArmed(context: Context, armed: Boolean) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_ARMED, armed).apply()
+    }
+
+    fun isHelperArmed(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_HELPER_ARMED, false)
+    }
+
+    fun setHelperArmed(context: Context, armed: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_HELPER_ARMED, armed).apply()
     }
 }

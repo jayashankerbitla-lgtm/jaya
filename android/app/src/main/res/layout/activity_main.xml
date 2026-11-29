@@ -66,10 +66,19 @@
             android:text="Save Server URL &amp; Register Phone" />
 
         <Button
-            android:id="@+id/btnLostMode"
+            android:id="@+id/btnCommunityMode"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:backgroundTint="#7C3AED"
+            android:text="Enable Community Protection (Both Modes)"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnLostMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:backgroundTint="#DC2626"
             android:text="Start Lost Phone Mode (BLE + Wi-Fi Direct)"
             android:textColor="#FFFFFF" />

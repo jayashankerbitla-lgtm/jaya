@@ -6,15 +6,23 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 
 /**
- * Automatically restarts offline protection after a device reboot if it was armed.
+ * Automatically restarts offline protection and/or helper relay after reboot if armed.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED && Config.isProtectionArmed(context)) {
-            Config.log("Reboot detected -> auto-starting protection")
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (Config.isProtectionArmed(context)) {
+            Config.log("Reboot -> auto-starting Lost Beacon")
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, DualBeaconService::class.java)
+            )
+        }
+        if (Config.isHelperArmed(context)) {
+            Config.log("Reboot -> auto-starting Helper Relay")
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, RelayScannerService::class.java)
             )
         }
     }

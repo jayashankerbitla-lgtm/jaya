@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvBeaconId: TextView
     private lateinit var etServerUrl: EditText
     private lateinit var tvStatus: TextView
+    private lateinit var btnCommunityMode: Button
     private lateinit var btnLostMode: Button
     private lateinit var btnHelperMode: Button
 
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         tvBeaconId = findViewById(R.id.tvBeaconId)
         etServerUrl = findViewById(R.id.etServerUrl)
         tvStatus = findViewById(R.id.tvStatus)
+        btnCommunityMode = findViewById(R.id.btnCommunityMode)
         btnLostMode = findViewById(R.id.btnLostMode)
         btnHelperMode = findViewById(R.id.btnHelperMode)
 
@@ -72,6 +74,16 @@ class MainActivity : AppCompatActivity() {
             val url = etServerUrl.text.toString().trim()
             Config.setServerUrl(this, url)
             registerDevice(beaconId, Config.getServerUrl(this))
+        }
+
+        btnCommunityMode.setOnClickListener {
+            if (!ensurePermissions()) return@setOnClickListener
+            if (DualBeaconService.isRunning && RelayScannerService.isRunning) {
+                FinderNetwork.disableCommunityNode(this)
+            } else {
+                FinderNetwork.enableCommunityNode(this, etServerUrl.text.toString().trim())
+            }
+            btnCommunityMode.postDelayed({ refreshUi() }, 300)
         }
 
         btnLostMode.setOnClickListener {
@@ -91,8 +103,10 @@ class MainActivity : AppCompatActivity() {
             if (!ensurePermissions()) return@setOnClickListener
             val svc = Intent(this, RelayScannerService::class.java)
             if (RelayScannerService.isRunning) {
+                Config.setHelperArmed(this, false)
                 stopService(svc)
             } else {
+                Config.setHelperArmed(this, true)
                 ContextCompat.startForegroundService(this, svc)
             }
             btnHelperMode.postDelayed({ refreshUi() }, 300)
@@ -187,6 +201,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshUi() {
+        btnCommunityMode.text = if (DualBeaconService.isRunning && RelayScannerService.isRunning) {
+            "Stop Community Protection (Both Running)"
+        } else {
+            "Enable Community Protection (Both Modes)"
+        }
         btnLostMode.text = if (DualBeaconService.isRunning) {
             "Stop Lost Phone Mode"
         } else {
