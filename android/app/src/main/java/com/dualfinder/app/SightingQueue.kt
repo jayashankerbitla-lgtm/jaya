@@ -121,8 +121,8 @@ class SightingQueue(private val context: Context) :
                 val url = URL(urlString)
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 5000
-                    readTimeout = 5000
+                    connectTimeout = 15000
+                    readTimeout = 15000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 }

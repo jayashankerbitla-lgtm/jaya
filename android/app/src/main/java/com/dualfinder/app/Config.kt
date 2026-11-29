@@ -18,6 +18,7 @@ object Config {
     private const val KEY_HELPER_ID = "helper_id"
     private const val KEY_SERVER_URL = "server_url"
     private const val KEY_ARMED = "protection_armed"
+    private const val KEY_CLOUD_DEFAULT_V1 = "cloud_default_v1"
 
     private const val ROTATION_WINDOW_SEC = 900L // 15 minutes
 
@@ -26,7 +27,7 @@ object Config {
 
     const val WIFI_DIRECT_SERVICE_TYPE = "_dualfinder._tcp"
     const val WIFI_DIRECT_INSTANCE_PREFIX = "DF_"
-    const val DEFAULT_SERVER_URL = "http://192.168.1.10:8080"
+    const val DEFAULT_SERVER_URL = "https://dual-signal-finder.onrender.com"
 
     private val logs = CopyOnWriteArrayList<String>()
 
@@ -83,6 +84,13 @@ object Config {
 
     fun getServerUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_CLOUD_DEFAULT_V1, false)) {
+            prefs.edit()
+                .putString(KEY_SERVER_URL, DEFAULT_SERVER_URL)
+                .putBoolean(KEY_CLOUD_DEFAULT_V1, true)
+                .apply()
+            return DEFAULT_SERVER_URL
+        }
         return prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
     }
 

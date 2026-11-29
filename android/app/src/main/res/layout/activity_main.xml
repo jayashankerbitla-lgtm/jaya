@@ -42,7 +42,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Backend Server URL (Your Mac Wi-Fi IP + :8080)"
+            android:text="Backend Server URL (Cloud Permanent Server)"
             android:textColor="#93A4C3"
             android:textSize="12sp" />
 
@@ -52,7 +52,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:background="#131C2E"
-            android:hint="http://192.168.1.10:8080"
+            android:hint="https://dual-signal-finder.onrender.com"
             android:inputType="textUri"
             android:padding="10dp"
             android:textColor="#E6EDF7"
