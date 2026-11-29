@@ -437,8 +437,8 @@
       accuracyCircle.setLatLng(latlng);
       accuracyCircle.setRadius(Math.max(8, est.estimated_radius_m));
 
-      // Draw movement path from oldest -> newest sighting
-      const trailPoints = list.slice(0, 40).slice().reverse().map(s => [s.lat, s.lng]);
+      // Draw movement path from oldest -> newest sighting (up to 200 past history points)
+      const trailPoints = list.slice(0, 200).slice().reverse().map(s => [s.lat, s.lng]);
       trailPolyline.setLatLngs(trailPoints);
 
       if (autoFollow) {
@@ -688,12 +688,12 @@
         list.length > 0 ? `${list[0].channel} (${list[0].beacon_id})` : '--';
 
       const feed = document.getElementById('feed');
-      feed.innerHTML = list.slice(0, 20).map(item => {
+      feed.innerHTML = list.slice(0, 100).map(item => {
         const badgeClass = item.channel === 'BLE' ? 'badge-ble' : item.channel === 'WIFI_DIRECT' ? 'badge-wifi' : 'badge-router';
-        const dt = new Date(item.timestamp * 1000).toLocaleTimeString();
+        const dt = new Date(item.timestamp * 1000).toLocaleString();
         const rssiText = item.rssi !== null && item.rssi !== undefined ? ` | RSSI: ${item.rssi} dBm (~${item.estimated_distance_m}m)` : '';
         return `
-          <div class="feed-item">
+          <div class="feed-item" style="cursor:pointer;" onclick="focusPastPoint(${item.lat}, ${item.lng})" title="Click to jump map to this past location">
             <div>
               <span class="badge ${badgeClass}">${item.channel}</span>
               <strong>${item.helper_id}</strong>
@@ -704,6 +704,18 @@
           </div>
         `;
       }).join('') || '<div class="muted" style="font-size:12px;">No sightings yet.</div>';
+    }
+
+    function focusPastPoint(lat, lng) {
+      if (currentMode !== 'real') switchMode('real');
+      if (autoFollow) toggleAutoFollow();
+      if (leafletMap) {
+        leafletMap.setView([lat, lng], 16, { animate: true });
+        L.popup()
+          .setLatLng([lat, lng])
+          .setContent(`<strong>Past History Point</strong><br/>${lat}, ${lng}<br/><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${lat},${lng}">Open in Google Maps</a>`)
+          .openOn(leafletMap);
+      }
     }
 
     initRealMap();

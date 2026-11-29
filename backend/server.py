@@ -232,7 +232,7 @@ class FinderHandler(BaseHTTPRequestHandler):
                     FROM sightings
                     WHERE beacon_id IN ({placeholders})
                     ORDER BY timestamp DESC
-                    LIMIT 60
+                    LIMIT 200
                     """,
                     candidate_ids,
                 ).fetchall()
